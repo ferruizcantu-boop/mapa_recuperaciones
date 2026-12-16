@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mapa de pozos · Acceso privado</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css">
+<style>
+  :root {
+    --bg: #f3f5f2;
+    --panel: #ffffff;
+    --ink: #1c2a26;
+    --muted: #62726c;
+    --line: #d9e0dc;
+    --accent: #0b6e5f;
+    --accent-ink: #ffffff;
+    --pin: #c2410c;
+    --bar: #0b6e5f;
+    --err: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14201c;
+      --panel: #1b2a25;
+      --ink: #e6efeb;
+      --muted: #9bb0a8;
+      --line: #2c3f38;
+      --accent: #3fb59f;
+      --accent-ink: #0c1a16;
+      --pin: #fb923c;
+      --bar: #3fb59f;
+      --err: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  input, select, button { font-family: inherit; }
+  input:focus-visible, select:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* ---------- Acceso ---------- */
+  #login {
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  #login form {
+    width: 100%;
+    max-width: 360px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px 24px;
+  }
+  #login h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  #login p { margin: 0 0 18px; color: var(--muted); font-size: .9rem; }
+  #login label { display: block; font-size: .82rem; color: var(--muted); margin: 12px 0 4px; }
+  #login input {
+    width: 100%;
+    padding: 11px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  #login button {
+    width: 100%;
+    margin-top: 20px;
+    padding: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+  }
+  #login button:disabled { opacity: .6; cursor: default; }
+  #loginMsg { min-height: 1.3em; margin-top: 12px; font-size: .88rem; color: var(--err); }
+  #loginMsg.ok { color: var(--muted); }
+
+  /* ---------- App ---------- */
+  #app { display: none; height: 100%; }
+  #app.on { display: flex; }
+  #side {
+    width: 360px;
+    max-width: 100%;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    z-index: 1000;
+  }
+  .sec { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .sec h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1.t { font-size: 1.1rem; margin: 0; }
+  #status { font-size: .82rem; color: var(--muted); margin: 2px 0 0; }
+  .btn {
+    padding: 7px 11px;
+    font-size: .82rem;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--bg);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .btn.on, .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; }
+  .row > div { flex: 1; min-width: 0; }
+  label.l { display: block; font-size: .76rem; color: var(--muted); margin-bottom: 3px; }
+  input[type=date], select, input[type=search], input[type=text] {
+    width: 100%;
+    padding: 8px 9px;
+    font-size: .9rem;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .chips .btn { padding: 5px 0; width: calc(16.66% - 5px); text-align: center; font-size: .78rem; }
+  .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .sub { font-size: .76rem; color: var(--muted); margin: 10px 0 2px; }
+  .opt { display: block; font-size: .84rem; color: var(--ink); margin: 6px 0 0; cursor: pointer; }
+  .opt input { margin-right: 7px; vertical-align: middle; }
+
+  /* Resumen por sector */
+  .sec-row { padding: 8px 8px; margin: 0 -8px; border-radius: 8px; cursor: pointer; }
+  .sec-row:hover { background: var(--bg); }
+  .sec-row.sel { background: var(--bg); box-shadow: inset 3px 0 0 var(--accent); }
+  .sec-row.total { cursor: default; font-weight: 600; border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 4px; }
+  .sec-row.total:hover { background: transparent; }
+  .sec-top { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; }
+  .sec-top span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .sec-bar { height: 6px; background: var(--line); border-radius: 3px; margin: 5px 0 3px; overflow: hidden; }
+  .sec-bar i { display: block; height: 100%; background: var(--bar); border-radius: 3px; }
+  .sec-d { font-size: .75rem; color: var(--muted); }
+  #notaSin { font-size: .76rem; color: var(--muted); margin-top: 8px; }
+
+  /* Búsqueda y resultados */
+  #results { list-style: none; margin: 8px 0 0; padding: 0; max-height: 200px; overflow-y: auto; border-top: 1px solid var(--line); }
+  #results li { padding: 8px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: .88rem; }
+  #results li:hover { background: var(--bg); }
+  #results li small { display: block; color: var(--muted); font-size: .75rem; }
+  #results .empty { color: var(--muted); cursor: default; }
+
+  /* Medición */
+  .panel { display: none; margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font-size: .85rem; }
+  .panel.on { display: block; }
+  .panel p { margin: 0 0 8px; color: var(--muted); }
+  .panel select { margin-bottom: 8px; }
+  #medidas { list-style: none; margin: 0 0 4px; padding: 0; }
+  #medidas li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  #medidas li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #medidas li span:last-child { color: var(--muted); white-space: nowrap; }
+  #medidas li small { width: 100%; color: var(--muted); font-size: .76rem; }
+  #total { font-weight: 600; font-size: 1rem; margin-top: 6px; }
+  #total small { font-weight: 400; color: var(--muted); font-size: .8rem; }
+  .aviso { color: #b45309; font-size: .8rem; margin-top: 4px; }
+  .panel p.nota { font-size: .75rem; margin: 8px 0 0; }
+  .actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+
+  /* Mapa */
+  #map { flex: 1; min-width: 0; }
+  #map.modo, #map.modo .leaflet-interactive { cursor: crosshair; }
+  .etq {
+    white-space: nowrap; font-size: 12px; font-weight: 600; color: #1c2a26;
+    text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 0 4px #fff;
+    pointer-events: none;
+  }
+  .seg {
+    background: #fff; color: #1c2a26; border: 1px solid #0b6e5f; border-radius: 4px;
+    padding: 1px 5px; font-size: 11px; font-weight: 600; white-space: nowrap;
+    width: auto !important; height: auto !important; transform: translate(-50%, -50%);
+  }
+  .pt-label { background: #0b6e5f; color: #fff; border: 0; border-radius: 50%; font-weight: 700; font-size: 11px; padding: 1px 5px; box-shadow: none; }
+  .pt-label::before { display: none; }
+
+  /* Popup (colores fijos: el fondo del popup siempre es claro) */
+  .leaflet-popup-content { margin: 12px 14px; }
+  .pp { color: #1c2a26; font-size: 13px; line-height: 1.35; }
+  .pp-nombre { font-size: 16px; font-weight: 700; }
+  .pp-sub { color: #62726c; font-size: 12px; margin-top: 2px; }
+  .pp-sub a { color: #0b6e5f; }
+  .pp-aviso { background: #fef3c7; color: #78350f; border-radius: 6px; padding: 5px 8px; font-size: 12px; margin-top: 8px; }
+  .pp-kpis { display: flex; gap: 6px; margin: 10px 0 6px; }
+  .pp-kpis div { flex: 1; background: #f1f4f2; border-radius: 6px; padding: 6px 8px; min-width: 0; }
+  .pp-kpis b { display: block; font-size: 15px; }
+  .pp-kpis span { font-size: 11px; color: #62726c; }
+  .pp h4 { margin: 10px 0 4px; font-size: 12px; color: #62726c; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .pp svg { display: block; width: 100%; height: auto; }
+  .pp-tabla { max-height: 210px; overflow: auto; border: 1px solid #d9e0dc; border-radius: 6px; }
+  .pp table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .pp th { position: sticky; top: 0; background: #f1f4f2; text-align: left; padding: 5px 6px; font-weight: 600; white-space: nowrap; }
+  .pp td { padding: 4px 6px; border-top: 1px solid #e5ebe8; white-space: nowrap; }
+  .pp td.n, .pp th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .pp-mas { margin-top: 6px; font-size: 12px; padding: 5px 10px; border: 1px solid #0b6e5f; border-radius: 6px; background: #fff; color: #0b6e5f; cursor: pointer; }
+
+  @media (max-width: 760px) {
+    #app.on { flex-direction: column-reverse; }
+    #side { width: 100%; height: 52%; border-right: 0; border-top: 1px solid var(--line); }
+    #map { height: 48%; flex: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ ACCESO ============ -->
+<div id="login">
+  <form id="formLogin" autocomplete="on">
+    <h1>Mapa de pozos</h1>
+    <p>Acceso privado. Ingresa tu usuario y contraseña.</p>
+    <label for="usr">Usuario</label>
+    <input id="usr" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="pwd">Contraseña</label>
+    <input id="pwd" name="password" type="password" autocomplete="current-password" required>
+    <button id="btnEntrar" type="submit">Entrar</button>
+    <div id="loginMsg" role="status" aria-live="polite"></div>
+  </form>
+</div>
+
+<!-- ============ APLICACIÓN ============ -->
+<div id="app">
+  <aside id="side">
+    <div class="sec">
+      <div class="top">
+        <h1 class="t">Mapa de pozos</h1>
+        <button class="btn" id="btnSalir">Cerrar sesión</button>
+      </div>
+      <p id="status"></p>
+    </div>
+
+    <div class="sec">
+      <h2>Periodo</h2>
+      <div class="row">
+        <div><label class="l" for="fDesde">Desde</label><input type="date" id="fDesde"></div>
+        <div><label class="l" for="fHasta">Hasta</label><input type="date" id="fHasta"></div>
+      </div>
+      <div class="presets">
+        <button class="btn" data-p="todo">Todo</button>
+        <button class="btn" data-p="mes">Mes actual</button>
+        <button class="btn" data-p="30">Últimos 30 días</button>
+        <button class="btn" data-p="90">Últimos 3 meses</button>
+      </div>
+      <div class="sub">Meses (toca para incluir o quitar)</div>
+      <div class="chips" id="chipsMes"></div>
+      <div id="bloqueAnio" style="display:none">
+        <div class="sub">Año</div>
+        <select id="fAnio"></select>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Recuperación por sector</h2>
+      <div id="resumen"></div>
+      <div id="notaSin"></div>
+    </div>
+
+    <div class="sec">
+      <h2>Buscar pozo</h2>
+      <input id="search" type="search" placeholder="Nombre del pozo" autocomplete="off" aria-label="Buscar pozo por nombre">
+      <ul id="results"></ul>
+    </div>
+
+    <div class="sec">
+      <h2>Mapa</h2>
+      <label class="opt"><input type="checkbox" id="chkSolo">Mostrar solo pozos con recuperación en el periodo</label>
+      <label class="opt"><input type="checkbox" id="chkNombres" checked>Mostrar nombres al acercar el mapa</label>
+      <div class="actions"><button class="btn" id="btnMedir" aria-pressed="false">Medir distancia</button></div>
+
+      <div id="panelMedir" class="panel">
+        <p>Haz clic en pozos (o en cualquier punto del mapa) en el orden que quieras.</p>
+        <label class="l" for="modoRuta">Tipo de distancia</label>
+        <select id="modoRuta">
+          <option value="foot">Por caminos y brechas</option>
+          <option value="car">Por carretera (auto)</option>
+          <option value="recta">Línea recta</option>
+        </select>
+        <ul id="medidas"></ul>
+        <div id="total"></div>
+        <div id="medidaAviso" class="aviso"></div>
+        <div class="actions">
+          <button class="btn" id="medirDeshacer">Quitar último</button>
+          <button class="btn" id="medirLimpiar">Limpiar</button>
+          <button class="btn" id="medirGoogle">Abrir ruta en Google Maps</button>
+        </div>
+        <p class="nota">Rutas calculadas con datos de OpenStreetMap. Solo incluye los caminos que estén dibujados ahí.</p>
+      </div>
+    </div>
+  </aside>
+  <div id="map"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<script>
+// ====== CONFIGURACIÓN ======
+const ARCHIVO_DATOS = "datos.bin";
+const ARCHIVO_ACCESO = "acceso.json";
+const ZOOM_ETIQUETAS = 15;     // desde este zoom se muestran los nombres
+const MAX_ETIQUETAS = 400;
+const MAX_RESULTADOS = 40;
+// ===========================
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmtDist = m => m < 1000 ? Math.round(m).toLocaleString("es-MX") + " m" : (m / 1000).toLocaleString("es-MX", { maximumFractionDigits: 3 }) + " km";
+const fmtNum = (n, d = 1) => n.toLocaleString("es-MX", { maximumFractionDigits: d });
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const pad2 = n => String(n).padStart(2, "0");
+const diaAFecha = f => { const d = new Date(f * 864e5); return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; };
+const diaAISO = f => new Date(f * 864e5).toISOString().slice(0, 10);
+const isoADia = s => Math.floor(Date.parse(s + "T00:00:00Z") / 864e5);
+const fmtTiempo = s => s <= 0 ? "—" : `${Math.floor(s / 3600)}:${pad2(Math.floor((s % 3600) / 60))} h`;
+
+/* =====================================================
+   ACCESO Y DESCIFRADO
+   ===================================================== */
+const enc = new TextEncoder();
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hex = buf => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+
+async function descomprimir(buffer) {
+  if (typeof DecompressionStream === "function") {
+    const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return await new Response(stream).text();
+  }
+  return pako.ungzip(new Uint8Array(buffer), { to: "string" });
+}
+
+async function abrirDatos(usuario, clave) {
+  if (!window.crypto || !crypto.subtle) throw new Error("NOCRYPTO");
+  let acceso, bin;
+  try {
+    const [ra, rb] = await Promise.all([
+      fetch(ARCHIVO_ACCESO, { cache: "no-cache" }),
+      fetch(ARCHIVO_DATOS, { cache: "no-cache" })
+    ]);
+    if (!ra.ok || !rb.ok) throw new Error("HTTP");
+    acceso = await ra.json();
+    bin = await rb.arrayBuffer();
+  } catch (e) { throw new Error("RED"); }
+
+  const uid = hex(await crypto.subtle.digest("SHA-256", enc.encode("id:" + usuario.trim().toLowerCase()))).slice(0, 32);
+  const ent = acceso.usuarios.find(u => u.id === uid);
+
+  // Se deriva la llave aunque el usuario no exista, para que tarde igual
+  const salt = ent ? b64d(ent.salt) : crypto.getRandomValues(new Uint8Array(16));
+  const base = await crypto.subtle.importKey("raw", enc.encode(clave), "PBKDF2", false, ["deriveKey"]);
+  const kek = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: acceso.iter },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  if (!ent) throw new Error("CREDENCIALES");
+
+  let dk;
+  try {
+    dk = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(ent.nonce), additionalData: enc.encode(uid) }, kek, b64d(ent.wk));
+  } catch (e) { throw new Error("CREDENCIALES"); }
+
+  const llave = await crypto.subtle.importKey("raw", dk, "AES-GCM", false, ["decrypt"]);
+  const bytes = new Uint8Array(bin);
+  let plano;
+  try {
+    plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: enc.encode("datos-v1") }, llave, bytes.slice(12));
+  } catch (e) { throw new Error("DATOS"); }
+  return JSON.parse(await descomprimir(plano));
+}
+
+const MENSAJES = {
+  CREDENCIALES: "Usuario o contraseña incorrectos.",
+  RED: "No se pudieron cargar los archivos de datos. Revisa tu conexión e intenta de nuevo.",
+  DATOS: "Los datos no se pudieron descifrar. Pide que vuelvan a generar los archivos.",
+  NOCRYPTO: "Este navegador o esta dirección no permite el cifrado. Abre la página con https://."
+};
+
+$("formLogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("btnEntrar"), msg = $("loginMsg");
+  btn.disabled = true;
+  msg.className = "ok";
+  msg.textContent = "Verificando y descifrando datos…";
+  try {
+    const datos = await abrirDatos($("usr").value, $("pwd").value);
+    $("pwd").value = "";
+    msg.textContent = "";
+    iniciarApp(datos);
+  } catch (err) {
+    msg.className = "";
+    msg.textContent = MENSAJES[err.message] || "Ocurrió un error: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* =====================================================
+   MAPA
+   ===================================================== */
+const map = L.map("map", { preferCanvas: true }).setView([20.5, -98.5], 8);
+const calles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "&copy; Colaboradores de OpenStreetMap"
+}).addTo(map);
+const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 19, attribution: "Imágenes &copy; Esri"
+});
+L.control.layers({ "Calles": calles, "Satélite": satelite }).addTo(map);
+L.control.scale({ imperial: false }).addTo(map);
+
+const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50, disableClusteringAtZoom: 16 });
+map.addLayer(cluster);
+
+/* =====================================================
+   ESTADO
+   ===================================================== */
+let D = null;            // datos descifrados
+let R = null;            // registros en arreglos tipados
+let pozos = [];          // [{id, nombre, nn, lat, lng, inst, dup, marker}]
+let porInst = [];        // por instalación: índices de registros (orden cronológico)
+let sinPunto = null;     // instalaciones sin pozo en el mapa
+let minF = 0, maxF = 0;
+let calc = null;         // resultados del filtro actual
+let clusterCompleto = true;
+let popupP = null;
+let modo = null;
+
+const filtro = { desde: 0, hasta: 0, meses: new Array(12).fill(true), anio: 0, sector: null, solo: false };
+
+const pasa = k => {
+  const f = R.f[k];
+  return f >= filtro.desde && f <= filtro.hasta && filtro.meses[R.mes[k]] && (!filtro.anio || R.anio[k] === filtro.anio);
+};
+
+function iniciarApp(datos) {
+  D = datos;
+  const r = D.reg, n = r.f.length;
+  R = {
+    n, f: Int32Array.from(r.f), i: Int32Array.from(r.i), s: Uint8Array.from(r.s), a: Uint8Array.from(r.a),
+    d: Uint16Array.from(r.d), v: Float32Array.from(r.v), t: Int32Array.from(r.t), o: r.o,
+    mes: new Uint8Array(n), anio: new Uint16Array(n)
+  };
+  porInst = Array.from({ length: D.inst.length }, () => []);
+  for (let k = 0; k < n; k++) {
+    const d = new Date(R.f[k] * 864e5);
+    R.mes[k] = d.getUTCMonth();
+    R.anio[k] = d.getUTCFullYear();
+    porInst[R.i[k]].push(k);
+  }
+  minF = R.f[0]; maxF = R.f[0];
+  for (let k = 1; k < n; k++) { if (R.f[k] < minF) minF = R.f[k]; if (R.f[k] > maxF) maxF = R.f[k]; }
+
+  const conPunto = new Int32Array(D.inst.length);
+  pozos = D.pozos.map(([nombre, lat, lng, inst], id) => {
+    if (inst >= 0) conPunto[inst]++;
+    return { id, nombre, nn: norm(nombre), lat, lng, inst, dup: false, marker: null };
+  });
+  pozos.forEach(p => { if (p.inst >= 0 && conPunto[p.inst] > 1) p.dup = true; });
+  sinPunto = Array.from(conPunto, c => c === 0);
+
+  // Controles de filtro
+  filtro.desde = minF; filtro.hasta = maxF; filtro.anio = 0; filtro.sector = null; filtro.solo = false;
+  filtro.meses.fill(true);
+  $("chkSolo").checked = false;
+  $("fDesde").min = $("fHasta").min = diaAISO(minF);
+  $("fDesde").max = $("fHasta").max = diaAISO(maxF);
+  $("fDesde").value = diaAISO(minF);
+  $("fHasta").value = diaAISO(maxF);
+  pintarChips();
+  const anios = [...new Set(Array.from(R.anio))].sort();
+  $("bloqueAnio").style.display = anios.length > 1 ? "block" : "none";
+  $("fAnio").innerHTML = '<option value="0">Todos</option>' + anios.map(a => `<option value="${a}">${a}</option>`).join("");
+
+  $("login").style.display = "none";
+  $("app").classList.add("on");
+  map.invalidateSize();
+
+  pozos.forEach(crearMarcador);
+  calcular();
+  pintarResumen();
+  reconstruirCluster();
+  actualizarEstilos();
+  actualizarEstado();
+  const activos = pozos.filter(activo);
+  const base = activos.length ? activos : pozos;
+  if (base.length) map.fitBounds(L.latLngBounds(base.map(p => [p.lat, p.lng])).pad(0.1));
+  mostrarResultados($("search").value);
+}
+
+function cerrarSesion() {
+  if (modo) ponerModo(modo);
+  map.closePopup();
+  cluster.clearLayers();
+  capaEtiquetas.clearLayers();
+  medida = [];
+  dibujarMedida();
+  D = R = calc = null;
+  pozos = []; porInst = []; popupP = null;
+  $("results").innerHTML = "";
+  $("search").value = "";
+  $("app").classList.remove("on");
+  $("login").style.display = "flex";
+  $("usr").focus();
+}
+$("btnSalir").addEventListener("click", cerrarSesion);
+
+/* =====================================================
+   CÁLCULO DEL FILTRO
+   ===================================================== */
+function calcular() {
+  const nI = D.inst.length, nS = D.sect.length;
+  const vol = new Float64Array(nI), cnt = new Int32Array(nI);
+  const sv = new Float64Array(nS), sc = new Int32Array(nS);
+  const sI = Array.from({ length: nS }, () => new Uint8Array(nI));
+  for (let k = 0; k < R.n; k++) {
+    if (!pasa(k)) continue;
+    const i = R.i[k], s = R.s[k], v = R.v[k];
+    vol[i] += v; cnt[i]++;
+    sv[s] += v; sc[s]++; sI[s][i] = 1;
+  }
+  calc = { vol, cnt, sv, sc, sI };
+}
+
+function activo(p) {
+  if (p.inst < 0 || !calc) return false;
+  return filtro.sector !== null ? calc.sI[filtro.sector][p.inst] === 1 : calc.cnt[p.inst] > 0;
+}
+
+/* =====================================================
+   RESUMEN POR SECTOR
+   ===================================================== */
+function pintarResumen() {
+  const cont = $("resumen");
+  cont.innerHTML = "";
+  const nS = D.sect.length;
+  const filas = [];
+  let totV = 0, totC = 0;
+  for (let s = 0; s < nS; s++) {
+    let pz = 0;
+    for (let i = 0; i < calc.sI[s].length; i++) pz += calc.sI[s][i];
+    filas.push({ s, nombre: D.sect[s], v: calc.sv[s], c: calc.sc[s], pz });
+    totV += calc.sv[s]; totC += calc.sc[s];
+  }
+  let totPz = 0;
+  for (let i = 0; i < calc.cnt.length; i++) if (calc.cnt[i] > 0) totPz++;
+  filas.sort((a, b) => b.v - a.v);
+  const max = Math.max(1, ...filas.map(f => f.v));
+
+  const tot = document.createElement("div");
+  tot.className = "sec-row total";
+  tot.innerHTML = `<div class="sec-top"><span>Total</span><span>${fmtNum(totV)}</span></div>
+    <div class="sec-d">${fmtNum(totC, 0)} recuperaciones · ${fmtNum(totPz, 0)} pozos</div>`;
+  cont.appendChild(tot);
+
+  for (const f of filas) {
+    const row = document.createElement("div");
+    row.className = "sec-row" + (filtro.sector === f.s ? " sel" : "");
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    row.title = "Toca para ver solo los pozos de este sector en el mapa";
+    row.innerHTML = `<div class="sec-top"><span>${esc(f.nombre)}</span><span>${fmtNum(f.v)}</span></div>
+      <div class="sec-bar"><i style="width:${(f.v / max * 100).toFixed(1)}%"></i></div>
+      <div class="sec-d">${fmtNum(f.c, 0)} recuperaciones · ${fmtNum(f.pz, 0)} pozos</div>`;
+    const alternar = () => {
+      filtro.sector = filtro.sector === f.s ? null : f.s;
+      aplicarFiltro(true);
+    };
+    row.addEventListener("click", alternar);
+    row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(); } });
+    cont.appendChild(row);
+  }
+
+  let vSin = 0, nSin = 0;
+  for (let i = 0; i < sinPunto.length; i++) if (sinPunto[i] && calc.cnt[i] > 0) { vSin += calc.vol[i]; nSin++; }
+  $("notaSin").textContent = nSin
+    ? `${nSin} instalación(es) con recuperación (${fmtNum(vSin)}) no tienen punto en el mapa; sí cuentan en este resumen.`
+    : "";
+}
+
+/* =====================================================
+   FILTROS (controles)
+   ===================================================== */
+let tFiltro = null;
+function aplicarFiltro(inmediato) {
+  clearTimeout(tFiltro);
+  tFiltro = setTimeout(() => {
+    if (!D) return;
+    calcular();
+    pintarResumen();
+    if (filtro.solo || filtro.sector !== null || !clusterCompleto) reconstruirCluster();
+    actualizarEstilos();
+    actualizarEstado();
+    refrescarPopup();
+    actualizarEtiquetas();
+  }, inmediato ? 0 : 150);
+}
+
+function pintarChips() {
+  const cont = $("chipsMes");
+  cont.innerHTML = "";
+  MESES.forEach((m, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn";
+    b.textContent = m;
+    b.setAttribute("aria-pressed", filtro.meses[i]);
+    b.addEventListener("click", () => {
+      filtro.meses[i] = !filtro.meses[i];
+      b.setAttribute("aria-pressed", filtro.meses[i]);
+      aplicarFiltro();
+    });
+    cont.appendChild(b);
+  });
+}
+
+function cambioFechas() {
+  let d = $("fDesde").value ? isoADia($("fDesde").value) : minF;
+  let h = $("fHasta").value ? isoADia($("fHasta").value) : maxF;
+  if (d > h) { const t = d; d = h; h = t; $("fDesde").value = diaAISO(d); $("fHasta").value = diaAISO(h); }
+  filtro.desde = d; filtro.hasta = h;
+  aplicarFiltro();
+}
+$("fDesde").addEventListener("change", cambioFechas);
+$("fHasta").addEventListener("change", cambioFechas);
+$("fAnio").addEventListener("change", e => { filtro.anio = Number(e.target.value); aplicarFiltro(); });
+$("chkSolo").addEventListener("change", e => { filtro.solo = e.target.checked; aplicarFiltro(true); });
+
+document.querySelectorAll(".presets [data-p]").forEach(b => b.addEventListener("click", () => {
+  const p = b.dataset.p;
+  let d = minF, h = maxF;
+  if (p === "mes") {
+    const f = new Date(maxF * 864e5);
+    d = Math.floor(Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), 1) / 864e5);
+  } else if (p === "30") {
+    d = maxF - 29;
+  } else if (p === "90") {
+    const f = new Date(maxF * 864e5);
+    f.setUTCMonth(f.getUTCMonth() - 3);
+    d = Math.floor(f.getTime() / 864e5) + 1;
+  } else {  // todo: también limpia meses, año y sector
+    filtro.meses.fill(true); filtro.anio = 0; filtro.sector = null;
+    $("fAnio").value = "0";
+    pintarChips();
+  }
+  filtro.desde = Math.max(d, minF); filtro.hasta = h;
+  $("fDesde").value = diaAISO(filtro.desde);
+  $("fHasta").value = diaAISO(filtro.hasta);
+  aplicarFiltro(true);
+}));
+
+/* =====================================================
+   MARCADORES Y MAPA
+   ===================================================== */
+function crearMarcador(p) {
+  const m = L.circleMarker([p.lat, p.lng], {
+    radius: 5, color: "#ffffff", weight: 1.2, fillColor: "#8a9a94", fillOpacity: .7, bubblingMouseEvents: false
+  });
+  m.on("click", () => {
+    if (modo === "medir") agregarPuntoMedida(p.lat, p.lng, p.nombre);
+    else abrirPopup(p);
+  });
+  p.marker = m;
+}
+
+function reconstruirCluster() {
+  cluster.clearLayers();
+  const ver = (filtro.solo || filtro.sector !== null) ? pozos.filter(activo) : pozos;
+  cluster.addLayers(ver.map(p => p.marker));
+  clusterCompleto = !(filtro.solo || filtro.sector !== null);
+  setTimeout(actualizarEtiquetas, 800);
+}
+
+function actualizarEstilos() {
+  const pin = css("--pin") || "#c2410c";
+  for (const p of pozos) {
+    if (activo(p)) p.marker.setStyle({ radius: 7, fillColor: pin, fillOpacity: .95 });
+    else p.marker.setStyle({ radius: 4.5, fillColor: "#8a9a94", fillOpacity: .6 });
+  }
+}
+
+function actualizarEstado() {
+  const act = pozos.reduce((n, p) => n + (activo(p) ? 1 : 0), 0);
+  $("status").textContent =
+    `${fmtNum(pozos.length, 0)} pozos en el mapa · ${fmtNum(act, 0)} con recuperación en el periodo`;
+}
+
+/* ---------- Nombres al acercar ---------- */
+const capaEtiquetas = L.layerGroup().addTo(map);
+function actualizarEtiquetas() {
+  capaEtiquetas.clearLayers();
+  if (!D || !$("chkNombres").checked || map.getZoom() < ZOOM_ETIQUETAS) return;
+  const area = map.getBounds().pad(0.05);
+  let n = 0;
+  for (const p of pozos) {
+    if (!area.contains([p.lat, p.lng]) || !map.hasLayer(p.marker)) continue;
+    L.marker([p.lat, p.lng], {
+      interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "etq", html: esc(p.nombre), iconSize: null, iconAnchor: [-9, 9] })
+    }).addTo(capaEtiquetas);
+    if (++n >= MAX_ETIQUETAS) break;
+  }
+}
+map.on("moveend", actualizarEtiquetas);
+cluster.on("animationend", actualizarEtiquetas);
+$("chkNombres").addEventListener("change", actualizarEtiquetas);
+
+/* =====================================================
+   POPUP DEL POZO
+   ===================================================== */
+function el(tag, cls, txt) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt !== undefined) e.textContent = txt;
+  return e;
+}
+
+function graficaSVG(regs) {
+  const primero = R.f[regs[0]], ultimo = R.f[regs[regs.length - 1]];
+  const porDia = (ultimo - primero) <= 62;
+  const acum = new Map();
+  for (const k of regs) {
+    const clave = porDia ? R.f[k] : R.anio[k] * 12 + R.mes[k];
+    acum.set(clave, (acum.get(clave) || 0) + R.v[k]);
+  }
+  const claves = [];
+  if (porDia) { for (let d = primero; d <= ultimo; d++) claves.push(d); }
+  else {
+    const a = R.anio[regs[0]] * 12 + R.mes[regs[0]], b = R.anio[regs[regs.length - 1]] * 12 + R.mes[regs[regs.length - 1]];
+    for (let c = a; c <= b; c++) claves.push(c);
+  }
+  const vals = claves.map(c => acum.get(c) || 0);
+  const etiqueta = c => porDia
+    ? diaAFecha(c).slice(0, 5)
+    : MESES[c % 12] + (c % 12 === 0 || c === claves[0] ? " " + String(Math.floor(c / 12)).slice(2) : "");
+  const W = 330, H = 130, ml = 38, mr = 6, mt = 8, mb = 22;
+  const iw = W - ml - mr, ih = H - mt - mb;
+  const max = Math.max(...vals, 0.0001);
+  const bw = iw / vals.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Volumen recuperado por ${porDia ? "día" : "mes"}">`;
+  s += `<line x1="${ml}" y1="${mt + ih}" x2="${W - mr}" y2="${mt + ih}" stroke="#c9d3ce"/>`;
+  s += `<line x1="${ml}" y1="${mt}" x2="${W - mr}" y2="${mt}" stroke="#e5ebe8" stroke-dasharray="3 3"/>`;
+  s += `<text x="${ml - 4}" y="${mt + 4}" font-size="10" fill="#62726c" text-anchor="end">${fmtNum(max)}</text>`;
+  s += `<text x="${ml - 4}" y="${mt + ih + 3}" font-size="10" fill="#62726c" text-anchor="end">0</text>`;
+  const cada = Math.max(1, Math.ceil(vals.length / 7));
+  vals.forEach((v, i) => {
+    const h = v / max * ih, x = ml + i * bw;
+    if (v > 0) s += `<rect x="${(x + bw * 0.12).toFixed(1)}" y="${(mt + ih - h).toFixed(1)}" width="${Math.max(1, bw * 0.76).toFixed(1)}" height="${h.toFixed(1)}" fill="#0b6e5f" rx="1.5"><title>${esc(etiqueta(claves[i]))}: ${fmtNum(v)}</title></rect>`;
+    if (i % cada === 0) s += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 7}" font-size="10" fill="#62726c" text-anchor="middle">${esc(etiqueta(claves[i]))}</text>`;
+  });
+  return s + "</svg>";
+}
+
+function popupPozo(p) {
+  const raiz = el("div", "pp");
+  raiz.appendChild(el("div", "pp-nombre", p.nombre));
+  const sub = el("div", "pp-sub");
+  sub.append(`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · `);
+  const a = el("a", "", "Google Maps");
+  a.href = `https://www.google.com/maps?q=${p.lat},${p.lng}`;
+  a.target = "_blank"; a.rel = "noopener";
+  sub.appendChild(a);
+  raiz.appendChild(sub);
+
+  if (p.dup) raiz.appendChild(el("div", "pp-aviso", "Este nombre aparece más de una vez en el KMZ; los datos se muestran en todos los puntos con ese nombre."));
+
+  if (p.inst < 0) {
+    raiz.appendChild(el("div", "pp-aviso", "Este pozo no tiene recuperaciones registradas en el Excel."));
+    return raiz;
+  }
+  const regs = porInst[p.inst].filter(pasa);
+  raiz.appendChild(el("div", "pp-sub", `Periodo: ${diaAFecha(filtro.desde)} al ${diaAFecha(filtro.hasta)}`));
+  if (!regs.length) {
+    raiz.appendChild(el("div", "pp-aviso", `Sin recuperaciones en este periodo (en todo el archivo tiene ${porInst[p.inst].length}).`));
+    return raiz;
+  }
+
+  let total = 0;
+  const sectores = new Set(), areas = new Set();
+  for (const k of regs) { total += R.v[k]; sectores.add(D.sect[R.s[k]]); areas.add(D.area[R.a[k]]); }
+  const kp = el("div", "pp-kpis");
+  [[fmtNum(total), "Volumen"], [fmtNum(regs.length, 0), "Recuperaciones"], [diaAFecha(R.f[regs[regs.length - 1]]), "Última"]].forEach(([v, t]) => {
+    const d = el("div"); d.appendChild(el("b", "", v)); d.appendChild(el("span", "", t)); kp.appendChild(d);
+  });
+  raiz.appendChild(kp);
+  raiz.appendChild(el("div", "pp-sub", `Sector: ${[...sectores].join(" / ")} · Área: ${[...areas].join(" / ")}`));
+
+  raiz.appendChild(el("h4", "", "Volumen recuperado"));
+  const g = el("div"); g.innerHTML = graficaSVG(regs); raiz.appendChild(g);
+
+  raiz.appendChild(el("h4", "", "Últimas recuperaciones"));
+  const caja = el("div", "pp-tabla");
+  const tabla = el("table");
+  tabla.innerHTML = `<thead><tr><th>Fecha</th><th>Orden</th><th class="n">Volumen</th><th>Descarga</th><th class="n">Carga</th></tr></thead>`;
+  const cuerpo = el("tbody");
+  tabla.appendChild(cuerpo);
+  caja.appendChild(tabla);
+  raiz.appendChild(caja);
+
+  const orden = regs.slice().reverse();
+  let todas = false;
+  const dibujar = () => {
+    cuerpo.innerHTML = "";
+    for (const k of (todas ? orden : orden.slice(0, 10))) {
+      const tr = el("tr");
+      [[diaAFecha(R.f[k]), ""], [String(R.o[k]), ""], [fmtNum(R.v[k], 2), "n"], [D.desc[R.d[k]], ""], [fmtTiempo(R.t[k]), "n"]].forEach(([t, c]) => tr.appendChild(el("td", c, t)));
+      cuerpo.appendChild(tr);
+    }
+  };
+  dibujar();
+  if (orden.length > 10) {
+    const mas = el("button", "pp-mas", `Ver todas (${orden.length})`);
+    mas.type = "button";
+    mas.addEventListener("click", () => {
+      todas = !todas;
+      mas.textContent = todas ? "Ver solo las últimas 10" : `Ver todas (${orden.length})`;
+      dibujar();
+    });
+    raiz.appendChild(mas);
+  }
+  return raiz;
+}
+
+let popup = null;
+function abrirPopup(p) {
+  popupP = p;
+  popup = L.popup({ maxWidth: 400, minWidth: 300, offset: [0, -4] })
+    .setLatLng([p.lat, p.lng])
+    .setContent(popupPozo(p))
+    .openOn(map);
+}
+function refrescarPopup() {
+  if (popupP && popup && map.hasLayer(popup)) popup.setContent(popupPozo(popupP));
+}
+map.on("popupclose", () => { popupP = null; });
+
+/* =====================================================
+   BÚSQUEDA
+   ===================================================== */
+function mostrarResultados(texto) {
+  const q = norm(texto);
+  const ul = $("results");
+  ul.innerHTML = "";
+  const aviso = t => { const li = el("li", "empty", t); ul.appendChild(li); };
+  if (!D) return;
+  if (!q) return aviso("Escribe para buscar un pozo.");
+  const hallados = [];
+  for (const p of pozos) {
+    if (p.nn.includes(q)) { hallados.push(p); if (hallados.length >= MAX_RESULTADOS) break; }
+  }
+  if (!hallados.length) return aviso("Sin resultados.");
+  for (const p of hallados) {
+    const li = el("li");
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(p.nombre)}<small>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</small>`;
+    const ir = () => {
+      const mostrar = () => { if (modo === "medir") agregarPuntoMedida(p.lat, p.lng, p.nombre); else abrirPopup(p); };
+      if (cluster.hasLayer(p.marker)) cluster.zoomToShowLayer(p.marker, mostrar);
+      else { map.setView([p.lat, p.lng], 17); mostrar(); }
+    };
+    li.addEventListener("click", ir);
+    li.addEventListener("keydown", e => { if (e.key === "Enter") ir(); });
+    ul.appendChild(li);
+  }
+}
+$("search").addEventListener("input", e => mostrarResultados(e.target.value));
+
+/* =====================================================
+   MODO MEDIR
+   ===================================================== */
+function ponerModo(nuevo) {
+  modo = (modo === nuevo) ? null : nuevo;
+  $("btnMedir").setAttribute("aria-pressed", modo === "medir");
+  $("panelMedir").classList.toggle("on", modo === "medir");
+  $("map").classList.toggle("modo", modo !== null);
+  if (modo !== null) map.closePopup();
+}
+$("btnMedir").addEventListener("click", () => ponerModo("medir"));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && modo) ponerModo(modo); });
+map.on("click", e => {
+  if (modo === "medir") agregarPuntoMedida(e.latlng.lat, e.latlng.lng, "Punto en el mapa");
+});
+
+/* ---------- Medir distancias ---------- */
+let medida = [];                       // [{lat, lng, nombre}]
+const capaMedida = L.layerGroup().addTo(map);
+const cacheRutas = new Map();
+let turnoMedida = 0;
+const letra = i => i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+const SERVICIO = { foot: "routed-foot", car: "routed-car" };
+
+// Pide una ruta por caminos al servidor público de OpenStreetMap (FOSSGIS)
+async function pedirRuta(perfil, a, b) {
+  const key = `${perfil}|${a.lat},${a.lng}|${b.lat},${b.lng}`;
+  if (cacheRutas.has(key)) return cacheRutas.get(key);
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const url = `https://routing.openstreetmap.de/${SERVICIO[perfil]}/route/v1/driving/` +
+      `${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+    const r = await fetch(url, { signal: ctrl.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    if (d.code !== "Ok" || !d.routes || !d.routes.length) throw new Error(d.code || "sin ruta");
+    const rt = d.routes[0], w = d.waypoints;
+    const res = {
+      dist: rt.distance,
+      geom: rt.geometry.coordinates.map(c => [c[1], c[0]]),
+      fueraA: w[0].distance, fueraB: w[1].distance,
+      snapA: [w[0].location[1], w[0].location[0]],
+      snapB: [w[1].location[1], w[1].location[0]]
+    };
+    cacheRutas.set(key, res);
+    return res;
+  } finally { clearTimeout(t); }
+}
+
+function agregarPuntoMedida(lat, lng, nombre) {
+  medida.push({ lat, lng, nombre });
+  dibujarMedida();
+}
+
+async function dibujarMedida() {
+  const turno = ++turnoMedida;
+  const perfil = $("modoRuta").value;           // recta | foot | car
+  const hayRuta = perfil !== "recta";
+  if (hayRuta && medida.length > 1) $("total").textContent = "Calculando ruta…";
+
+  // Calcula todos los tramos (en paralelo)
+  const tramos = await Promise.all(medida.slice(1).map(async (b, k) => {
+    const a = medida[k];
+    const recta = map.distance([a.lat, a.lng], [b.lat, b.lng]);
+    let ruta = null, error = false;
+    if (hayRuta) {
+      try { ruta = await pedirRuta(perfil, a, b); } catch (e) { error = true; }
+    }
+    return { a, b, recta, ruta, error };
+  }));
+  if (turno !== turnoMedida) return;            // llegó una medición más reciente
+
+  capaMedida.clearLayers();
+  const lista = $("medidas");
+  lista.innerHTML = "";
+  let total = 0, totalRecta = 0, fallos = 0;
+
+  medida.forEach((pt, i) => {
+    L.circleMarker([pt.lat, pt.lng], {
+      radius: 4, color: "#0b6e5f", fillColor: "#fff", fillOpacity: 1, weight: 2, interactive: false
+    }).bindTooltip(letra(i), { permanent: true, direction: "top", offset: [0, -4], className: "pt-label" })
+      .addTo(capaMedida);
+
+    const li = document.createElement("li");
+    if (i === 0) {
+      li.innerHTML = `<span>${letra(i)}. ${esc(pt.nombre)}</span><span>inicio</span>`;
+      lista.appendChild(li);
+      return;
+    }
+    const t = tramos[i - 1];
+    const fuera = t.ruta ? t.ruta.fueraA + t.ruta.fueraB : 0;
+    const dist = t.ruta ? t.ruta.dist + fuera : t.recta;
+    total += dist;
+    totalRecta += t.recta;
+    if (t.error) fallos++;
+
+    let medio;
+    if (t.ruta) {
+      L.polyline(t.ruta.geom, { color: "#0b6e5f", weight: 4, opacity: .9, interactive: false }).addTo(capaMedida);
+      // tramos fuera de camino (del pozo al camino más cercano)
+      L.polyline([[t.a.lat, t.a.lng], t.ruta.snapA], { color: "#0b6e5f", weight: 2, dashArray: "3 5", interactive: false }).addTo(capaMedida);
+      L.polyline([t.ruta.snapB, [t.b.lat, t.b.lng]], { color: "#0b6e5f", weight: 2, dashArray: "3 5", interactive: false }).addTo(capaMedida);
+      medio = t.ruta.geom[Math.floor(t.ruta.geom.length / 2)];
+    } else {
+      L.polyline([[t.a.lat, t.a.lng], [t.b.lat, t.b.lng]], {
+        color: t.error ? "#c2410c" : "#0b6e5f", weight: 3, dashArray: "6 6", interactive: false
+      }).addTo(capaMedida);
+      medio = [(t.a.lat + t.b.lat) / 2, (t.a.lng + t.b.lng) / 2];
+    }
+    L.marker(medio, { interactive: false, icon: L.divIcon({ className: "seg", html: fmtDist(dist) }) }).addTo(capaMedida);
+
+    let detalle = "";
+    if (t.ruta) detalle = `En línea recta: ${fmtDist(t.recta)}` + (fuera > 30 ? ` · incluye ${fmtDist(fuera)} fuera de camino` : "");
+    else if (t.error) detalle = "No se encontró ruta; se muestra en línea recta";
+    li.innerHTML = `<span>${letra(i)}. ${esc(pt.nombre)}</span><span>${fmtDist(dist)}</span>` +
+      (detalle ? `<small>${detalle}</small>` : "");
+    lista.appendChild(li);
+  });
+
+  if (medida.length > 1) {
+    $("total").innerHTML = `Total: ${fmtDist(total)}` +
+      (hayRuta ? `<br><small>En línea recta: ${fmtDist(totalRecta)}</small>` : "");
+  } else {
+    $("total").textContent = "";
+  }
+  $("medidaAviso").textContent = fallos
+    ? `En ${fallos} tramo(s) no se pudo calcular la ruta (sin conexión al servicio o sin camino cercano).`
+    : "";
+}
+$("medirDeshacer").addEventListener("click", () => { medida.pop(); dibujarMedida(); });
+$("medirLimpiar").addEventListener("click", () => { medida = []; dibujarMedida(); });
+$("modoRuta").addEventListener("change", () => dibujarMedida());
+$("medirGoogle").addEventListener("click", () => {
+  if (medida.length < 2) { $("medidaAviso").textContent = "Marca al menos dos puntos para abrir la ruta."; return; }
+  const pts = medida.map(p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`);
+  const viaje = $("modoRuta").value === "foot" ? "walking" : "driving";
+  const intermedios = pts.slice(1, -1);
+  let url = `https://www.google.com/maps/dir/?api=1&origin=${pts[0]}&destination=${pts[pts.length - 1]}&travelmode=${viaje}`;
+  if (intermedios.length) url += "&waypoints=" + intermedios.slice(0, 9).map(encodeURIComponent).join("%7C");
+  window.open(url, "_blank", "noopener");
+  if (intermedios.length > 9) $("medidaAviso").textContent = "Google Maps acepta hasta 9 paradas intermedias; se enviaron las primeras 9.";
+});
+
+
+</script>
+</body>
+</html>
