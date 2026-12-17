@@ -108,6 +108,7 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   h1.t { font-size: 1.1rem; margin: 0; }
   #status { font-size: .82rem; color: var(--muted); margin: 2px 0 0; }
+  .vers { font-size: .74rem; color: var(--muted); margin: 2px 0 0; }
   .btn {
     padding: 7px 11px;
     font-size: .82rem;
@@ -133,6 +134,7 @@
   }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
   .chips .btn { padding: 5px 0; width: calc(16.66% - 5px); text-align: center; font-size: .78rem; }
+  #chipsAnio .btn { width: auto; padding: 5px 14px; }
   .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
   .sub { font-size: .76rem; color: var(--muted); margin: 10px 0 2px; }
   .opt { display: block; font-size: .84rem; color: var(--ink); margin: 6px 0 0; cursor: pointer; }
@@ -244,6 +246,7 @@
         <button class="btn" id="btnSalir">Cerrar sesión</button>
       </div>
       <p id="status"></p>
+      <p id="version" class="vers"></p>
     </div>
 
     <div class="sec">
@@ -262,12 +265,13 @@
       <div class="chips" id="chipsMes"></div>
       <div id="bloqueAnio" style="display:none">
         <div class="sub">Año</div>
-        <select id="fAnio"></select>
+        <div class="chips" id="chipsAnio"></div>
       </div>
     </div>
 
     <div class="sec">
       <h2>Recuperación por sector</h2>
+      <div id="periodoTxt" class="vers" style="margin:-2px 0 8px"></div>
       <div id="resumen"></div>
       <div id="notaSin"></div>
     </div>
@@ -328,6 +332,7 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const fmtDist = m => m < 1000 ? Math.round(m).toLocaleString("es-MX") + " m" : (m / 1000).toLocaleString("es-MX", { maximumFractionDigits: 3 }) + " km";
 const fmtNum = (n, d = 1) => n.toLocaleString("es-MX", { maximumFractionDigits: d });
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MESES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const pad2 = n => String(n).padStart(2, "0");
 const diaAFecha = f => { const d = new Date(f * 864e5); return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; };
 const diaAISO = f => new Date(f * 864e5).toISOString().slice(0, 10);
@@ -354,8 +359,8 @@ async function abrirDatos(usuario, clave) {
   let acceso, bin;
   try {
     const [ra, rb] = await Promise.all([
-      fetch(ARCHIVO_ACCESO, { cache: "no-cache" }),
-      fetch(ARCHIVO_DATOS, { cache: "no-cache" })
+      fetch(ARCHIVO_ACCESO + "?t=" + Date.now(), { cache: "no-store" }),
+      fetch(ARCHIVO_DATOS + "?t=" + Date.now(), { cache: "no-store" })
     ]);
     if (!ra.ok || !rb.ok) throw new Error("HTTP");
     acceso = await ra.json();
@@ -390,7 +395,7 @@ async function abrirDatos(usuario, clave) {
 const MENSAJES = {
   CREDENCIALES: "Usuario o contraseña incorrectos.",
   RED: "No se pudieron cargar los archivos de datos. Revisa tu conexión e intenta de nuevo.",
-  DATOS: "Los datos no se pudieron descifrar. Pide que vuelvan a generar los archivos.",
+  DATOS: "Los archivos datos.bin y acceso.json no corresponden entre sí. Hay que subir los dos a la vez, generados en la misma corrida del script.",
   NOCRYPTO: "Este navegador o esta dirección no permite el cifrado. Abre la página con https://."
 };
 
@@ -442,6 +447,8 @@ let calc = null;         // resultados del filtro actual
 let clusterCompleto = true;
 let popupP = null;
 let modo = null;
+let ANIOS = [];
+const rangosAnio = new Map();
 
 const filtro = { desde: 0, hasta: 0, meses: new Array(12).fill(true), anio: 0, sector: null, solo: false };
 
@@ -485,9 +492,15 @@ function iniciarApp(datos) {
   $("fDesde").value = diaAISO(minF);
   $("fHasta").value = diaAISO(maxF);
   pintarChips();
-  const anios = [...new Set(Array.from(R.anio))].sort();
-  $("bloqueAnio").style.display = anios.length > 1 ? "block" : "none";
-  $("fAnio").innerHTML = '<option value="0">Todos</option>' + anios.map(a => `<option value="${a}">${a}</option>`).join("");
+  ANIOS = [...new Set(Array.from(R.anio))].sort((a, b) => a - b);
+  rangosAnio.clear();
+  for (const a of ANIOS) rangosAnio.set(a, { min: Infinity, max: -Infinity });
+  for (let k = 0; k < n; k++) { const g = rangosAnio.get(R.anio[k]); if (R.f[k] < g.min) g.min = R.f[k]; if (R.f[k] > g.max) g.max = R.f[k]; }
+  $("bloqueAnio").style.display = ANIOS.length > 1 ? "block" : "none";
+  if (ANIOS.length > 1) fijarAnio(ANIOS[ANIOS.length - 1]);   // abre en el año más reciente
+  else pintarChipsAnio();
+  const gen = String(D.generado || "").match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})$/);
+  $("version").textContent = `Datos hasta el ${diaAFecha(maxF)}` + (gen ? ` · generados el ${gen[3]}/${gen[2]}/${gen[1]} ${gen[4]}` : "");
 
   $("login").style.display = "none";
   $("app").classList.add("on");
@@ -562,7 +575,24 @@ function activo(p) {
 /* =====================================================
    RESUMEN POR SECTOR
    ===================================================== */
+function textoPeriodo() {
+  const on = [];
+  filtro.meses.forEach((v, i) => { if (v) on.push(i); });
+  const rango = `${diaAFecha(filtro.desde)} al ${diaAFecha(filtro.hasta)}`;
+  if (!on.length) return "Ningún mes seleccionado";
+  if (on.length === 12) return rango;
+  const d = new Date(filtro.desde * 864e5), h = new Date(filtro.hasta * 864e5);
+  const nom = on.map(i => MESES_LARGO[i]);
+  let lista = nom.length === 1 ? nom[0] : nom.slice(0, -1).join(", ") + " y " + nom[nom.length - 1];
+  lista = lista.charAt(0).toUpperCase() + lista.slice(1);
+  if (d.getUTCFullYear() !== h.getUTCFullYear()) return `${lista} · ${rango}`;
+  const g = rangosAnio.get(d.getUTCFullYear());
+  const anioCompleto = g && filtro.desde === g.min && filtro.hasta === g.max;
+  return anioCompleto ? `${lista} ${d.getUTCFullYear()}` : `${lista} · ${rango}`;
+}
+
 function pintarResumen() {
+  $("periodoTxt").textContent = textoPeriodo();
   const cont = $("resumen");
   cont.innerHTML = "";
   const nS = D.sect.length;
@@ -669,11 +699,37 @@ function cambioFechas() {
   let h = $("fHasta").value ? isoADia($("fHasta").value) : maxF;
   if (d > h) { const t = d; d = h; h = t; $("fDesde").value = diaAISO(d); $("fHasta").value = diaAISO(h); }
   filtro.desde = d; filtro.hasta = h;
+  filtro.anio = 0;
+  pintarChipsAnio();
   aplicarFiltro();
 }
 $("fDesde").addEventListener("change", cambioFechas);
 $("fHasta").addEventListener("change", cambioFechas);
-$("fAnio").addEventListener("change", e => { filtro.anio = Number(e.target.value); aplicarFiltro(); });
+
+function fijarAnio(a) {
+  filtro.anio = a;
+  const g = a ? rangosAnio.get(a) : null;
+  filtro.desde = g ? g.min : minF;
+  filtro.hasta = g ? g.max : maxF;
+  $("fDesde").value = diaAISO(filtro.desde);
+  $("fHasta").value = diaAISO(filtro.hasta);
+  pintarChipsAnio();
+}
+
+function pintarChipsAnio() {
+  const cont = $("chipsAnio");
+  cont.innerHTML = "";
+  [...ANIOS, 0].forEach(a => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn";
+    b.textContent = a || "Todos";
+    const todos = a === 0 && filtro.anio === 0 && filtro.desde === minF && filtro.hasta === maxF;
+    b.setAttribute("aria-pressed", a ? filtro.anio === a : todos);
+    b.addEventListener("click", () => { fijarAnio(a); aplicarFiltro(true); });
+    cont.appendChild(b);
+  });
+}
 $("chkSolo").addEventListener("change", e => { filtro.solo = e.target.checked; aplicarFiltro(true); });
 
 document.querySelectorAll(".presets [data-p]").forEach(b => b.addEventListener("click", () => {
@@ -689,11 +745,12 @@ document.querySelectorAll(".presets [data-p]").forEach(b => b.addEventListener("
     f.setUTCMonth(f.getUTCMonth() - 3);
     d = Math.floor(f.getTime() / 864e5) + 1;
   } else {  // todo: también limpia meses, año y sector
-    filtro.meses.fill(true); filtro.anio = 0; filtro.sector = null;
-    $("fAnio").value = "0";
+    filtro.meses.fill(true); filtro.sector = null;
     pintarChips();
   }
+  filtro.anio = 0;
   filtro.desde = Math.max(d, minF); filtro.hasta = h;
+  pintarChipsAnio();
   $("fDesde").value = diaAISO(filtro.desde);
   $("fHasta").value = diaAISO(filtro.hasta);
   aplicarFiltro(true);
