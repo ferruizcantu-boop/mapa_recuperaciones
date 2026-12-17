@@ -142,6 +142,8 @@
   .sec-row { padding: 8px 8px; margin: 0 -8px; border-radius: 8px; cursor: pointer; }
   .sec-row:hover { background: var(--bg); }
   .sec-row.sel { background: var(--bg); box-shadow: inset 3px 0 0 var(--accent); }
+  .sec-row.grupo { margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--line); border-radius: 0 0 8px 8px; }
+  .sec-row.grupo .sec-top span:first-child { color: var(--accent); font-weight: 700; }
   .sec-row.total { cursor: default; font-weight: 600; border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 4px; }
   .sec-row.total:hover { background: transparent; }
   .sec-top { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; }
@@ -315,6 +317,8 @@ const ARCHIVO_ACCESO = "acceso.json";
 const ZOOM_ETIQUETAS = 15;     // desde este zoom se muestran los nombres
 const MAX_ETIQUETAS = 400;
 const MAX_RESULTADOS = 40;
+// Totales combinados de varios sectores (se muestran aparte de los sectores individuales)
+const GRUPOS = [{ nombre: "AEPRA-PR", sectores: ["CENTRO", "SUR", "POZA RICA"] }];
 // ===========================
 
 const $ = id => document.getElementById(id);
@@ -535,9 +539,24 @@ function calcular() {
   calc = { vol, cnt, sv, sc, sI };
 }
 
+// "sel" es el número de un sector o "g0", "g1"… para un grupo de sectores
+function sectoresDe(sel) {
+  if (typeof sel === "number") return [sel];
+  const g = GRUPOS[Number(String(sel).slice(1))];
+  return g ? g.sectores.map(n => D.sect.indexOf(n)).filter(i => i >= 0) : [];
+}
+
+function resumenGrupo(ids) {
+  let v = 0, c = 0, pz = 0;
+  for (const s of ids) { v += calc.sv[s]; c += calc.sc[s]; }
+  for (let i = 0; i < calc.cnt.length; i++) if (ids.some(s => calc.sI[s][i] === 1)) pz++;   // cada pozo cuenta una vez
+  return { v, c, pz };
+}
+
 function activo(p) {
   if (p.inst < 0 || !calc) return false;
-  return filtro.sector !== null ? calc.sI[filtro.sector][p.inst] === 1 : calc.cnt[p.inst] > 0;
+  if (filtro.sector === null) return calc.cnt[p.inst] > 0;
+  return sectoresDe(filtro.sector).some(s => calc.sI[s][p.inst] === 1);
 }
 
 /* =====================================================
@@ -583,6 +602,24 @@ function pintarResumen() {
     row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(); } });
     cont.appendChild(row);
   }
+
+  GRUPOS.forEach((g, gi) => {
+    const ids = sectoresDe("g" + gi);
+    if (!ids.length) return;
+    const clave = "g" + gi, r = resumenGrupo(ids);
+    const row = document.createElement("div");
+    row.className = "sec-row grupo" + (filtro.sector === clave ? " sel" : "");
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    row.title = "Toca para ver solo los pozos de estos sectores en el mapa";
+    row.innerHTML = `<div class="sec-top"><span>${esc(g.nombre)}</span><span>${fmtNum(r.v)}</span></div>
+      <div class="sec-bar"><i style="width:${totV > 0 ? (r.v / totV * 100).toFixed(1) : 0}%"></i></div>
+      <div class="sec-d">${fmtNum(r.c, 0)} recuperaciones · ${fmtNum(r.pz, 0)} pozos<br>${g.sectores.map(esc).join(" + ")}</div>`;
+    const alternar = () => { filtro.sector = filtro.sector === clave ? null : clave; aplicarFiltro(true); };
+    row.addEventListener("click", alternar);
+    row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(); } });
+    cont.appendChild(row);
+  });
 
   let vSin = 0, nSin = 0;
   for (let i = 0; i < sinPunto.length; i++) if (sinPunto[i] && calc.cnt[i] > 0) { vSin += calc.vol[i]; nSin++; }
