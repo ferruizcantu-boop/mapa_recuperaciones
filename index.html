@@ -132,6 +132,24 @@
     background: var(--bg);
     color: var(--ink);
   }
+  .mbar { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-top: 4px; }
+  .mb { display: flex; flex-direction: column; height: 64px; padding: 3px 2px 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--muted); cursor: pointer; font-size: .68rem; min-width: 0; }
+  .mb .col { flex: 1; display: flex; align-items: flex-end; }
+  .mb .col i { display: block; width: 100%; background: var(--muted); opacity: .45; border-radius: 2px 2px 0 0; }
+  .mb span { text-align: center; margin-top: 2px; }
+  .mb[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mb[aria-pressed="true"] .col i { background: var(--accent); opacity: 1; }
+  .mb.vacio { opacity: .5; }
+  .tt-carga, .tt-desc { border: 0; color: #fff; font-weight: 600; box-shadow: none; }
+  .tt-carga { background: #0b6e5f; }
+  .tt-desc { background: #6d28d9; }
+  .leaflet-tooltip-top.tt-carga::before { border-top-color: #0b6e5f; }
+  .leaflet-tooltip-top.tt-desc::before { border-top-color: #6d28d9; }
+  #rutaLista { list-style: none; margin: 6px 0 0; padding: 0; max-height: 170px; overflow-y: auto; }
+  #rutaLista li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: .8rem; }
+  #rutaLista li span:last-child { color: var(--muted); white-space: nowrap; }
+  #rutaTitulo { font-weight: 600; margin-bottom: 6px; }
+  #rutaInfo { margin: 6px 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
   .chips .btn { padding: 5px 0; width: calc(16.66% - 5px); text-align: center; font-size: .78rem; }
   #chipsAnio .btn { width: auto; padding: 5px 14px; }
@@ -212,6 +230,8 @@
   .pp th { position: sticky; top: 0; background: #f1f4f2; text-align: left; padding: 5px 6px; font-weight: 600; white-space: nowrap; }
   .pp td { padding: 4px 6px; border-top: 1px solid #e5ebe8; white-space: nowrap; }
   .pp td.n, .pp th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .pp-ruta { font-size: 11px; padding: 2px 8px; border: 1px solid #6d28d9; border-radius: 5px; background: #fff; color: #6d28d9; cursor: pointer; }
+  .pp tr.sel td { background: #ede9fe; }
   .pp-mas { margin-top: 6px; font-size: 12px; padding: 5px 10px; border: 1px solid #0b6e5f; border-radius: 6px; background: #fff; color: #0b6e5f; cursor: pointer; }
 
   @media (max-width: 760px) {
@@ -261,8 +281,16 @@
         <button class="btn" data-p="30">Últimos 30 días</button>
         <button class="btn" data-p="90">Últimos 3 meses</button>
       </div>
-      <div class="sub">Meses (toca para incluir o quitar)</div>
-      <div class="chips" id="chipsMes"></div>
+      <div class="sub">Meses · toca uno, o dos para elegir un rango</div>
+      <div class="mbar" id="mesesBar"></div>
+      <div class="vers" id="hintMes" style="min-height:1.1em;margin-top:3px"></div>
+      <div class="presets" id="atajosMes" style="margin-top:4px">
+        <button class="btn" data-m="todos">Todos</button>
+        <button class="btn" data-m="0-2">T1</button>
+        <button class="btn" data-m="3-5">T2</button>
+        <button class="btn" data-m="6-8">T3</button>
+        <button class="btn" data-m="9-11">T4</button>
+      </div>
       <div id="bloqueAnio" style="display:none">
         <div class="sub">Año</div>
         <div class="chips" id="chipsAnio"></div>
@@ -287,6 +315,25 @@
       <label class="opt"><input type="checkbox" id="chkSolo">Mostrar solo pozos con recuperación en el periodo</label>
       <label class="opt"><input type="checkbox" id="chkNombres" checked>Mostrar nombres al acercar el mapa</label>
       <div class="actions"><button class="btn" id="btnMedir" aria-pressed="false">Medir distancia</button></div>
+
+      <div id="panelRuta" class="panel">
+        <div id="rutaTitulo"></div>
+        <div id="bloqueModoViaje">
+          <label class="l" for="modoViaje">Trazo</label>
+          <select id="modoViaje">
+            <option value="foot">Por caminos y brechas</option>
+            <option value="car">Por carretera (auto)</option>
+            <option value="recta">Línea recta</option>
+          </select>
+        </div>
+        <div id="rutaInfo"></div>
+        <ul id="rutaLista"></ul>
+        <div id="rutaAviso" class="aviso"></div>
+        <div class="actions">
+          <button class="btn" id="rutaLimpiar">Limpiar ruta</button>
+          <button class="btn" id="rutaGoogle">Abrir en Google Maps</button>
+        </div>
+      </div>
 
       <div id="panelMedir" class="panel">
         <p>Haz clic en pozos (o en cualquier punto del mapa) en el orden que quieras.</p>
@@ -448,6 +495,10 @@ let clusterCompleto = true;
 let popupP = null;
 let modo = null;
 let ANIOS = [];
+let mesVol = new Float64Array(12);
+let anclaMes = null;
+let rutaEstado = null;
+let turnoRuta = 0;
 const rangosAnio = new Map();
 
 const filtro = { desde: 0, hasta: 0, meses: new Array(12).fill(true), anio: 0, sector: null, solo: false };
@@ -462,7 +513,7 @@ function iniciarApp(datos) {
   const r = D.reg, n = r.f.length;
   R = {
     n, f: Int32Array.from(r.f), i: Int32Array.from(r.i), s: Uint8Array.from(r.s), a: Uint8Array.from(r.a),
-    d: Uint16Array.from(r.d), v: Float32Array.from(r.v), t: Int32Array.from(r.t), o: r.o,
+    d: Uint16Array.from(r.d), u: Uint16Array.from(r.u || new Array(n).fill(0)), v: Float32Array.from(r.v), t: Int32Array.from(r.t), o: r.o,
     mes: new Uint8Array(n), anio: new Uint16Array(n)
   };
   porInst = Array.from({ length: D.inst.length }, () => []);
@@ -491,7 +542,6 @@ function iniciarApp(datos) {
   $("fDesde").max = $("fHasta").max = diaAISO(maxF);
   $("fDesde").value = diaAISO(minF);
   $("fHasta").value = diaAISO(maxF);
-  pintarChips();
   ANIOS = [...new Set(Array.from(R.anio))].sort((a, b) => a - b);
   rangosAnio.clear();
   for (const a of ANIOS) rangosAnio.set(a, { min: Infinity, max: -Infinity });
@@ -508,6 +558,7 @@ function iniciarApp(datos) {
 
   pozos.forEach(crearMarcador);
   calcular();
+  pintarMeses();
   pintarResumen();
   reconstruirCluster();
   actualizarEstilos();
@@ -521,6 +572,7 @@ function iniciarApp(datos) {
 function cerrarSesion() {
   if (modo) ponerModo(modo);
   map.closePopup();
+  limpiarRuta();
   cluster.clearLayers();
   capaEtiquetas.clearLayers();
   medida = [];
@@ -543,12 +595,19 @@ function calcular() {
   const vol = new Float64Array(nI), cnt = new Int32Array(nI);
   const sv = new Float64Array(nS), sc = new Int32Array(nS);
   const sI = Array.from({ length: nS }, () => new Uint8Array(nI));
+  const mv = new Float64Array(12);                       // volumen por mes (para las barras del selector)
+  const selS = filtro.sector === null ? null : new Set(sectoresDe(filtro.sector));
   for (let k = 0; k < R.n; k++) {
-    if (!pasa(k)) continue;
-    const i = R.i[k], s = R.s[k], v = R.v[k];
+    const f = R.f[k];
+    if (f < filtro.desde || f > filtro.hasta || (filtro.anio && R.anio[k] !== filtro.anio)) continue;
+    const s = R.s[k], v = R.v[k], m = R.mes[k];
+    if (!selS || selS.has(s)) mv[m] += v;
+    if (!filtro.meses[m]) continue;
+    const i = R.i[k];
     vol[i] += v; cnt[i]++;
     sv[s] += v; sc[s]++; sI[s][i] = 1;
   }
+  mesVol = mv;
   calc = { vol, cnt, sv, sc, sI };
 }
 
@@ -583,7 +642,10 @@ function textoPeriodo() {
   if (on.length === 12) return rango;
   const d = new Date(filtro.desde * 864e5), h = new Date(filtro.hasta * 864e5);
   const nom = on.map(i => MESES_LARGO[i]);
-  let lista = nom.length === 1 ? nom[0] : nom.slice(0, -1).join(", ") + " y " + nom[nom.length - 1];
+  const seguidos = on.every((v, j) => j === 0 || v === on[j - 1] + 1);
+  let lista = nom.length === 1 ? nom[0]
+    : (seguidos && nom.length > 2) ? nom[0] + " a " + nom[nom.length - 1]
+    : nom.slice(0, -1).join(", ") + " y " + nom[nom.length - 1];
   lista = lista.charAt(0).toUpperCase() + lista.slice(1);
   if (d.getUTCFullYear() !== h.getUTCFullYear()) return `${lista} · ${rango}`;
   const g = rangosAnio.get(d.getUTCFullYear());
@@ -667,32 +729,66 @@ function aplicarFiltro(inmediato) {
   tFiltro = setTimeout(() => {
     if (!D) return;
     calcular();
+    pintarMeses();
     pintarResumen();
     if (filtro.solo || filtro.sector !== null || !clusterCompleto) reconstruirCluster();
     actualizarEstilos();
     actualizarEstado();
     refrescarPopup();
+    if (rutaEstado && rutaEstado.tipo === "todos") dibujarTodos(false);
     actualizarEtiquetas();
   }, inmediato ? 0 : 150);
 }
 
-function pintarChips() {
-  const cont = $("chipsMes");
+function pintarMeses() {
+  const cont = $("mesesBar");
   cont.innerHTML = "";
+  const max = Math.max(...mesVol, 0);
   MESES.forEach((m, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "btn";
-    b.textContent = m;
+    b.className = "mb" + (mesVol[i] > 0 ? "" : " vacio");
     b.setAttribute("aria-pressed", filtro.meses[i]);
-    b.addEventListener("click", () => {
-      filtro.meses[i] = !filtro.meses[i];
-      b.setAttribute("aria-pressed", filtro.meses[i]);
-      aplicarFiltro();
-    });
+    b.title = `${MESES_LARGO[i]}: ${fmtNum(mesVol[i])}`;
+    const alto = max > 0 && mesVol[i] > 0 ? Math.max(6, mesVol[i] / max * 100).toFixed(0) : 0;
+    b.innerHTML = `<div class="col"><i style="height:${alto}%"></i></div><span>${m}</span>`;
+    b.addEventListener("click", e => clickMes(i, e));
     cont.appendChild(b);
   });
+  $("hintMes").textContent = anclaMes !== null ? `Toca otro mes para completar el rango desde ${MESES_LARGO[anclaMes]}` : "";
+  document.querySelectorAll("#atajosMes [data-m]").forEach(btn => {
+    const v = btn.dataset.m;
+    const [a, z] = v === "todos" ? [0, 11] : v.split("-").map(Number);
+    btn.setAttribute("aria-pressed", filtro.meses.every((x, j) => x === (j >= a && j <= z)));
+  });
 }
+
+function clickMes(i, e) {
+  const m = filtro.meses;
+  if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) {      // varios meses sueltos (computadora)
+    if (m.every(Boolean)) m.fill(false);
+    m[i] = !m[i];
+    anclaMes = null;
+  } else if (anclaMes === null || m.every(Boolean)) {      // primer toque: solo ese mes
+    m.fill(false); m[i] = true; anclaMes = i;
+  } else {                                                 // segundo toque: rango entre los dos
+    const a = Math.min(anclaMes, i), z = Math.max(anclaMes, i);
+    m.forEach((_, j) => { m[j] = j >= a && j <= z; });
+    anclaMes = null;
+  }
+  if (!m.some(Boolean)) m.fill(true);
+  pintarMeses();
+  aplicarFiltro(true);
+}
+
+document.querySelectorAll("#atajosMes [data-m]").forEach(b => b.addEventListener("click", () => {
+  const v = b.dataset.m;
+  anclaMes = null;
+  if (v === "todos") filtro.meses.fill(true);
+  else { const [a, z] = v.split("-").map(Number); filtro.meses.forEach((_, j) => { filtro.meses[j] = j >= a && j <= z; }); }
+  pintarMeses();
+  aplicarFiltro(true);
+}));
 
 function cambioFechas() {
   let d = $("fDesde").value ? isoADia($("fDesde").value) : minF;
@@ -745,8 +841,7 @@ document.querySelectorAll(".presets [data-p]").forEach(b => b.addEventListener("
     f.setUTCMonth(f.getUTCMonth() - 3);
     d = Math.floor(f.getTime() / 864e5) + 1;
   } else {  // todo: también limpia meses, año y sector
-    filtro.meses.fill(true); filtro.sector = null;
-    pintarChips();
+    filtro.meses.fill(true); filtro.sector = null; anclaMes = null;
   }
   filtro.anio = 0;
   filtro.desde = Math.max(d, minF); filtro.hasta = h;
@@ -895,10 +990,15 @@ function popupPozo(p) {
   raiz.appendChild(el("h4", "", "Volumen recuperado"));
   const g = el("div"); g.innerHTML = graficaSVG(regs); raiz.appendChild(g);
 
+  const bd = el("button", "pp-mas", "Ver todos los destinos en el mapa");
+  bd.type = "button";
+  bd.addEventListener("click", () => verTodosDestinos(p));
+  raiz.appendChild(bd);
+
   raiz.appendChild(el("h4", "", "Últimas recuperaciones"));
   const caja = el("div", "pp-tabla");
   const tabla = el("table");
-  tabla.innerHTML = `<thead><tr><th>Fecha</th><th>Orden</th><th class="n">Volumen</th><th>Descarga</th><th class="n">Carga</th></tr></thead>`;
+  tabla.innerHTML = `<thead><tr><th>Fecha</th><th>Orden</th><th>Unidad</th><th class="n">Volumen</th><th>Descarga</th><th class="n">Carga</th><th></th></tr></thead>`;
   const cuerpo = el("tbody");
   tabla.appendChild(cuerpo);
   caja.appendChild(tabla);
@@ -910,7 +1010,20 @@ function popupPozo(p) {
     cuerpo.innerHTML = "";
     for (const k of (todas ? orden : orden.slice(0, 10))) {
       const tr = el("tr");
-      [[diaAFecha(R.f[k]), ""], [String(R.o[k]), ""], [fmtNum(R.v[k], 2), "n"], [D.desc[R.d[k]], ""], [fmtTiempo(R.t[k]), "n"]].forEach(([t, c]) => tr.appendChild(el("td", c, t)));
+      [[diaAFecha(R.f[k]), ""], [String(R.o[k]), ""], [unidadDe(k) || "—", ""], [fmtNum(R.v[k], 2), "n"], [D.desc[R.d[k]], ""], [fmtTiempo(R.t[k]), "n"]].forEach(([t, c]) => tr.appendChild(el("td", c, t)));
+      const celda = el("td");
+      if (destXY(R.d[k])) {
+        const bt = el("button", "pp-ruta", "Ruta");
+        bt.type = "button";
+        bt.title = "Trazar en el mapa del pozo al punto de descarga";
+        bt.addEventListener("click", () => {
+          verRuta(p, k);
+          cuerpo.querySelectorAll("tr").forEach(x => x.classList.remove("sel"));
+          tr.classList.add("sel");
+        });
+        celda.appendChild(bt);
+      } else { celda.textContent = "—"; celda.title = "Sin coordenadas del punto de descarga"; }
+      tr.appendChild(celda);
       cuerpo.appendChild(tr);
     }
   };
@@ -940,6 +1053,150 @@ function refrescarPopup() {
   if (popupP && popup && map.hasLayer(popup)) popup.setContent(popupPozo(popupP));
 }
 map.on("popupclose", () => { popupP = null; });
+
+/* =====================================================
+   RUTA DE UN VIAJE Y DESTINOS DE UN POZO
+   ===================================================== */
+const capaRuta = L.layerGroup().addTo(map);
+const unidadDe = k => (D.unid && D.unid[R.u[k]]) || "";
+const destXY = i => (D && D.desc_xy && D.desc_xy[i]) ? { lat: D.desc_xy[i][0], lng: D.desc_xy[i][1] } : null;
+
+function puntoRuta(ll, texto, clase, permanente) {
+  const m = L.circleMarker(ll, { radius: clase === "carga" ? 8 : 7, color: "#fff", weight: 2, fillColor: clase === "carga" ? "#0b6e5f" : "#6d28d9", fillOpacity: 1, interactive: !permanente });
+  m.bindTooltip(esc(texto), permanente
+    ? { permanent: true, direction: "top", offset: [0, -6], className: "tt-" + clase }
+    : { direction: "top", className: "tt-" + clase });
+  return m;
+}
+
+function limpiarRuta() {
+  rutaEstado = null;
+  turnoRuta++;
+  capaRuta.clearLayers();
+  $("panelRuta").classList.remove("on");
+}
+
+function verRuta(p, k) {
+  const dest = destXY(R.d[k]);
+  if (!dest) return;
+  rutaEstado = {
+    tipo: "viaje",
+    a: { lat: p.lat, lng: p.lng, nombre: p.nombre },
+    b: { lat: dest.lat, lng: dest.lng, nombre: D.desc[R.d[k]] },
+    detalle: `${diaAFecha(R.f[k])} · Orden ${R.o[k]}${unidadDe(k) ? " · Unidad " + unidadDe(k) : ""} · Volumen ${fmtNum(R.v[k], 2)}`
+  };
+  dibujarRuta(true);
+}
+
+async function dibujarRuta(ajustar) {
+  const st = rutaEstado;
+  if (!st) return;
+  if (st.tipo === "todos") return dibujarTodos(ajustar);
+  const turno = ++turnoRuta;
+  $("panelRuta").classList.add("on");
+  $("bloqueModoViaje").style.display = "block";
+  $("rutaGoogle").style.display = "";
+  $("rutaTitulo").textContent = `${st.a.nombre} → ${st.b.nombre}`;
+  $("rutaLista").innerHTML = "";
+  $("rutaAviso").textContent = "";
+  const perfil = $("modoViaje").value;
+  const recta = map.distance([st.a.lat, st.a.lng], [st.b.lat, st.b.lng]);
+  $("rutaInfo").textContent = perfil !== "recta" ? "Calculando ruta…" : "";
+
+  let ruta = null, error = false;
+  if (perfil !== "recta") { try { ruta = await pedirRuta(perfil, st.a, st.b); } catch (e) { error = true; } }
+  if (turno !== turnoRuta) return;
+
+  capaRuta.clearLayers();
+  const A = [st.a.lat, st.a.lng], B = [st.b.lat, st.b.lng];
+  let dist = recta, medio, puntos = [A, B];
+  if (ruta) {
+    dist = ruta.dist + ruta.fueraA + ruta.fueraB;
+    L.polyline(ruta.geom, { color: "#6d28d9", weight: 5, opacity: .85, interactive: false }).addTo(capaRuta);
+    L.polyline([A, ruta.snapA], { color: "#6d28d9", weight: 2, dashArray: "3 5", interactive: false }).addTo(capaRuta);
+    L.polyline([ruta.snapB, B], { color: "#6d28d9", weight: 2, dashArray: "3 5", interactive: false }).addTo(capaRuta);
+    medio = ruta.geom[Math.floor(ruta.geom.length / 2)];
+    puntos = puntos.concat(ruta.geom);
+  } else {
+    L.polyline([A, B], { color: error ? "#c2410c" : "#6d28d9", weight: 4, dashArray: "8 7", opacity: .9, interactive: false }).addTo(capaRuta);
+    medio = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+  }
+  L.marker(medio, { interactive: false, icon: L.divIcon({ className: "seg", html: fmtDist(dist) }) }).addTo(capaRuta);
+  puntoRuta(A, st.a.nombre, "carga", true).addTo(capaRuta);
+  puntoRuta(B, st.b.nombre, "desc", true).addTo(capaRuta);
+
+  $("rutaInfo").innerHTML = `${esc(st.detalle)}<br>Distancia: <b>${fmtDist(dist)}</b>` +
+    (ruta ? `<br><small>En línea recta: ${fmtDist(recta)}</small>` : "");
+  if (error) $("rutaAviso").textContent = "No se pudo calcular la ruta por caminos; se muestra en línea recta.";
+  if (ajustar) map.fitBounds(L.latLngBounds(puntos).pad(0.25));
+}
+
+function verTodosDestinos(p) {
+  rutaEstado = { tipo: "todos", p };
+  dibujarTodos(true);
+}
+
+function dibujarTodos(ajustar) {
+  const st = rutaEstado;
+  if (!st || st.tipo !== "todos") return;
+  turnoRuta++;
+  const p = st.p;
+  capaRuta.clearLayers();
+  $("panelRuta").classList.add("on");
+  $("bloqueModoViaje").style.display = "none";
+  $("rutaGoogle").style.display = "none";
+  $("rutaAviso").textContent = "";
+
+  const regs = p.inst >= 0 ? porInst[p.inst].filter(pasa) : [];
+  const acum = new Map();
+  for (const k of regs) {
+    const a = acum.get(R.d[k]) || { n: 0, v: 0 };
+    a.n++; a.v += R.v[k];
+    acum.set(R.d[k], a);
+  }
+  const lista = [...acum.entries()].map(([d, a]) => ({ d, n: a.n, v: a.v, xy: destXY(d) })).sort((x, y) => y.n - x.n);
+  const maxN = Math.max(1, ...lista.map(x => x.n));
+  const A = [p.lat, p.lng];
+  const puntos = [A];
+  let sinXY = 0;
+  const ul = $("rutaLista");
+  ul.innerHTML = "";
+  for (const x of lista) {
+    const nombre = D.desc[x.d];
+    const li = document.createElement("li");
+    if (!x.xy) {
+      sinXY += x.n;
+      li.innerHTML = `<span>${esc(nombre)}</span><span>${x.n} viajes · sin coordenadas</span>`;
+      ul.appendChild(li);
+      continue;
+    }
+    const B = [x.xy.lat, x.xy.lng], d = map.distance(A, B);
+    puntos.push(B);
+    L.polyline([A, B], { color: "#6d28d9", weight: 2 + 7 * (x.n / maxN), opacity: .65 })
+      .bindTooltip(`${esc(nombre)}: ${x.n} viajes · ${fmtNum(x.v)} · ${fmtDist(d)} en línea recta`, { sticky: true })
+      .addTo(capaRuta);
+    puntoRuta(B, nombre, "desc", false).addTo(capaRuta);
+    li.innerHTML = `<span>${esc(nombre)}</span><span>${x.n} viajes · ${fmtDist(d)}</span>`;
+    ul.appendChild(li);
+  }
+  puntoRuta(A, p.nombre, "carga", true).addTo(capaRuta);
+  $("rutaTitulo").textContent = `${p.nombre}: destinos en el periodo`;
+  $("rutaInfo").innerHTML = regs.length
+    ? `${fmtNum(regs.length, 0)} viajes a ${lista.length} destino(s). El grosor de la línea indica cuántos viajes.<br><small>Distancias en línea recta.</small>`
+    : "Sin viajes en este periodo.";
+  if (sinXY) $("rutaAviso").textContent = `${sinXY} viaje(s) van a destinos sin coordenadas en el KMZ.`;
+  if (ajustar && puntos.length > 1) map.fitBounds(L.latLngBounds(puntos).pad(0.25));
+}
+
+$("modoViaje").addEventListener("change", () => dibujarRuta(false));
+$("rutaLimpiar").addEventListener("click", limpiarRuta);
+$("rutaGoogle").addEventListener("click", () => {
+  const st = rutaEstado;
+  if (!st || st.tipo !== "viaje") return;
+  const viaje = $("modoViaje").value === "foot" ? "walking" : "driving";
+  window.open(`https://www.google.com/maps/dir/?api=1&origin=${st.a.lat.toFixed(6)},${st.a.lng.toFixed(6)}` +
+    `&destination=${st.b.lat.toFixed(6)},${st.b.lng.toFixed(6)}&travelmode=${viaje}`, "_blank", "noopener");
+});
 
 /* =====================================================
    BÚSQUEDA
